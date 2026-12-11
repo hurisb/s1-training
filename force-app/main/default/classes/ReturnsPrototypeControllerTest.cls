@@ -57,7 +57,7 @@ private class ReturnsPrototypeControllerTest {
             ),
             new Pinewick_Demo_Order_Line__c(
                 Demo_Order__c = demoOrder.Id,
-                Product_Name__c = 'Fittings (second source line)',
+                Product_Name__c = 'Fittings',
                 Category_Code__c = 'FST',
                 Shipped_Quantity__c = 10,
                 Unit_Of_Measure__c = 'each',
@@ -75,34 +75,24 @@ private class ReturnsPrototypeControllerTest {
             SELECT Id, Name FROM Pinewick_Demo_Order__c WHERE Demo_Account__c = :brightline.Id LIMIT 1
         ];
         ReturnsPrototypeController.testOrderName = demoOrder.Name;
-        ReturnsPrototypeController.testExpectedLineNamesByProduct = fixtureLineNamesByProduct(demoOrder.Id);
         return ReturnsPrototypeController.loadScenario();
     }
 
-    private static Map<String, String> fixtureLineNamesByProduct(Id demoOrderId) {
-        Map<String, String> lineNamesByProduct = new Map<String, String>();
-        for (Pinewick_Demo_Order_Line__c line : [
-            SELECT Name, Product_Name__c
+    private static Pinewick_Demo_Order_Line__c getFittingsLine(Decimal quantity) {
+        return [
+            SELECT Id, Name, Product_Name__c, Category_Code__c, Shipped_Quantity__c,
+                   Unit_Of_Measure__c, Ship_Date__c, Hazmat__c
             FROM Pinewick_Demo_Order_Line__c
-            WHERE Demo_Order__c = :demoOrderId
-        ]) {
-            lineNamesByProduct.put(line.Product_Name__c, line.Name);
-        }
-        return lineNamesByProduct;
+            WHERE Product_Name__c = 'Fittings' AND Shipped_Quantity__c = :quantity
+            LIMIT 1
+        ];
     }
 
     @IsTest
-    static void loadsSeededScenarioAndEvaluatesEachSourceLine() {
+    static void loadsTwoIdenticalProductsAsSeparateSourceLines() {
         Test.startTest();
         ReturnsPrototypeController.DemoScenario scenario = loadFixtureScenario();
         Test.stopTest();
-        Pinewick_Demo_Account__c brightline = [
-            SELECT Id FROM Pinewick_Demo_Account__c WHERE Name = 'Brightline Mechanical' LIMIT 1
-        ];
-        Pinewick_Demo_Order__c demoOrder = [
-            SELECT Id FROM Pinewick_Demo_Order__c WHERE Demo_Account__c = :brightline.Id LIMIT 1
-        ];
-        Map<String, String> expectedLineNamesByProduct = fixtureLineNamesByProduct(demoOrder.Id);
 
         System.assertEquals('Brightline Mechanical', scenario.account.name);
         System.assertEquals('Carla Mendes', scenario.account.buyer);
@@ -111,46 +101,119 @@ private class ReturnsPrototypeControllerTest {
         System.assertEquals('confirmed', scenario.account.restockingFeeState);
         System.assertEquals(null, scenario.standardAccount.restockingFeePercent);
         System.assertEquals('unknown', scenario.standardAccount.restockingFeeState);
-        System.assertNotEquals(null, scenario.orderName);
-        System.assertEquals(30, scenario.returnWindowDays);
         System.assertEquals('2026-12-11', scenario.evaluationDateText);
+        System.assertEquals(30, scenario.returnWindowDays);
         System.assertEquals(5, scenario.lines.size());
-        Set<String> returnedLineNames = new Set<String>();
-        for (ReturnsPrototypeController.DemoLine line : scenario.lines) {
-            returnedLineNames.add(line.lineName);
-        }
-        System.assertEquals(5, returnedLineNames.size());
-        System.assertEquals(new Set<String>(expectedLineNamesByProduct.values()), returnedLineNames);
 
+        Pinewick_Demo_Order__c sourceOrder = [SELECT Id FROM Pinewick_Demo_Order__c LIMIT 1];
+        Map<Id, Pinewick_Demo_Order_Line__c> expectedLinesById = new Map<Id, Pinewick_Demo_Order_Line__c>();
+        for (Pinewick_Demo_Order_Line__c sourceLine : [
+            SELECT Id, Name, Product_Name__c, Category_Code__c, Shipped_Quantity__c,
+                   Unit_Of_Measure__c, Ship_Date__c, Hazmat__c
+            FROM Pinewick_Demo_Order_Line__c
+            WHERE Demo_Order__c = :sourceOrder.Id
+        ]) {
+            expectedLinesById.put(sourceLine.Id, sourceLine);
+        }
+        System.assertEquals(5, expectedLinesById.size());
+
+        Set<Id> returnedSourceLineIds = new Set<Id>();
+        Set<Integer> returnedSampleLineNumbers = new Set<Integer>();
+        Integer fittingLineCount = 0;
+        ReturnsPrototypeController.DemoLine fiftyFittingsLine;
+        ReturnsPrototypeController.DemoLine tenFittingsLine;
         Map<String, ReturnsPrototypeController.DemoLine> linesByProduct = new Map<String, ReturnsPrototypeController.DemoLine>();
         for (ReturnsPrototypeController.DemoLine line : scenario.lines) {
-            linesByProduct.put(line.productName, line);
-            System.assertNotEquals(null, line.lineName);
+            returnedSourceLineIds.add(line.id);
+            returnedSampleLineNumbers.add(line.sampleLineNumber);
+            System.assertNotEquals(null, line.id, 'Every returned line must retain its Salesforce source record identity.');
+            System.assertNotEquals(null, line.lineName, 'Every returned line must retain its source line label.');
+            Pinewick_Demo_Order_Line__c expectedSourceLine = expectedLinesById.get(line.id);
+            System.assertNotEquals(null, expectedSourceLine, 'Every returned Id must match one fetched source row.');
+            System.assertEquals(expectedSourceLine.Name, line.lineName, 'Each returned source Id must retain the Name of that exact row.');
+            String expectedDisplayProductName = expectedSourceLine.Product_Name__c == 'Fittings (second source line)'
+                ? 'Fittings'
+                : expectedSourceLine.Product_Name__c;
+            System.assertEquals(expectedDisplayProductName, line.productName, 'Product display must remain attached to the exact source Id.');
+            System.assertEquals(expectedSourceLine.Category_Code__c, line.category, 'Category must remain attached to the exact source Id.');
+            System.assertEquals(expectedSourceLine.Shipped_Quantity__c, line.shippedQuantity, 'Quantity must remain attached to the exact source Id.');
+            System.assertEquals(expectedSourceLine.Unit_Of_Measure__c, line.unitLabel, 'Unit must remain attached to the exact source Id.');
+            System.assertEquals(
+                expectedSourceLine.Ship_Date__c.daysBetween(Date.newInstance(2026, 12, 11)),
+                line.daysSinceShip,
+                'Ship age must remain attached to the exact source Id.'
+            );
+            System.assertEquals(expectedSourceLine.Hazmat__c, line.requiresDropoff, 'Hazmat handling must remain attached to the exact source Id.');
+            System.assertNotEquals(null, line.sampleLineNumber, 'Every displayed source line must have a visible sample-line number.');
+            System.assertNotEquals(null, line.category, 'Every approved source line must retain its category.');
+            System.assertNotEquals(null, line.shippedQuantity, 'Every approved source line must retain its own shipped quantity.');
+            System.assertNotEquals(null, line.unitLabel, 'Every approved source line must retain its unit.');
+            System.assertNotEquals(null, line.daysSinceShip, 'Every seeded source line must have a ship-age result.');
+            if (line.productName == 'Fittings') {
+                fittingLineCount++;
+                if (line.shippedQuantity == 50) {
+                    fiftyFittingsLine = line;
+                } else if (line.shippedQuantity == 10) {
+                    tenFittingsLine = line;
+                }
+                System.assertEquals(true, line.eligible);
+                System.assertEquals(null, line.ineligibleReason, 'Eligible fittings lines must not show an ineligibility reason.');
+            } else {
+                linesByProduct.put(line.productName, line);
+            }
         }
-        System.assertEquals(expectedLineNamesByProduct.get('Fittings'), linesByProduct.get('Fittings').lineName);
-        System.assertEquals(expectedLineNamesByProduct.get('Fittings (second source line)'), linesByProduct.get('Fittings (second source line)').lineName);
-        System.assertEquals(true, linesByProduct.get('Fittings').eligible);
+        System.assertEquals(5, returnedSourceLineIds.size());
+        System.assertEquals(5, returnedSampleLineNumbers.size());
+        System.assertEquals(2, fittingLineCount);
+        System.assertEquals(30, scenario.returnWindowDays);
+        System.assertNotEquals(null, scenario.orderName);
+        System.assertEquals(ReturnsPrototypeController.testOrderName, scenario.orderName);
+
+        System.assertEquals('Fittings', fiftyFittingsLine.productName);
+        System.assertEquals('FST', fiftyFittingsLine.category);
+        System.assertEquals(50, fiftyFittingsLine.shippedQuantity);
+        System.assertEquals('each', fiftyFittingsLine.unitLabel);
+        System.assertEquals(12, fiftyFittingsLine.daysSinceShip);
+        System.assertEquals(false, fiftyFittingsLine.requiresDropoff);
+        System.assertEquals('Fittings', tenFittingsLine.productName);
+        System.assertEquals('FST', tenFittingsLine.category);
+        System.assertEquals(10, tenFittingsLine.shippedQuantity);
+        System.assertEquals('each', tenFittingsLine.unitLabel);
+        System.assertEquals(12, tenFittingsLine.daysSinceShip);
+        System.assertEquals(false, tenFittingsLine.requiresDropoff);
+        System.assertNotEquals(fiftyFittingsLine.id, tenFittingsLine.id);
+        System.assertNotEquals(fiftyFittingsLine.sampleLineNumber, tenFittingsLine.sampleLineNumber);
+
+        System.assertEquals('CHM', linesByProduct.get('Aerosol lubricant').category);
+        System.assertEquals(4, linesByProduct.get('Aerosol lubricant').shippedQuantity);
+        System.assertEquals('cases', linesByProduct.get('Aerosol lubricant').unitLabel);
+        System.assertEquals(12, linesByProduct.get('Aerosol lubricant').daysSinceShip);
         System.assertEquals(true, linesByProduct.get('Aerosol lubricant').eligible);
         System.assertEquals(true, linesByProduct.get('Aerosol lubricant').requiresDropoff);
+        System.assertEquals(null, linesByProduct.get('Aerosol lubricant').ineligibleReason);
+
+        System.assertEquals('PWR', linesByProduct.get('Cordless drill').category);
+        System.assertEquals(1, linesByProduct.get('Cordless drill').shippedQuantity);
+        System.assertEquals('each', linesByProduct.get('Cordless drill').unitLabel);
+        System.assertEquals(40, linesByProduct.get('Cordless drill').daysSinceShip);
+        System.assertEquals(false, linesByProduct.get('Cordless drill').requiresDropoff);
         System.assertEquals(false, linesByProduct.get('Cordless drill').eligible);
         System.assertEquals(Label.ReturnPrototype_OutsideWindow.replace('{0}', '30'), linesByProduct.get('Cordless drill').ineligibleReason);
+
+        System.assertEquals('CTL', linesByProduct.get('Cut-to-length hose').category);
+        System.assertEquals(30, linesByProduct.get('Cut-to-length hose').shippedQuantity);
+        System.assertEquals('ft', linesByProduct.get('Cut-to-length hose').unitLabel);
+        System.assertEquals(12, linesByProduct.get('Cut-to-length hose').daysSinceShip);
+        System.assertEquals(false, linesByProduct.get('Cut-to-length hose').requiresDropoff);
         System.assertEquals(false, linesByProduct.get('Cut-to-length hose').eligible);
         System.assertEquals(Label.ReturnPrototype_NonreturnableReason, linesByProduct.get('Cut-to-length hose').ineligibleReason);
-        System.assertEquals(10, linesByProduct.get('Fittings (second source line)').shippedQuantity);
-        System.assertNotEquals(linesByProduct.get('Fittings').id, linesByProduct.get('Fittings (second source line)').id);
     }
 
     @IsTest
     static void rejectsLinesOutsideTheApprovedFiveLineScenario() {
-        Pinewick_Demo_Account__c brightline = [
-            SELECT Id FROM Pinewick_Demo_Account__c WHERE Name = 'Brightline Mechanical' LIMIT 1
-        ];
-        Pinewick_Demo_Order__c demoOrder = [
-            SELECT Id, Name FROM Pinewick_Demo_Order__c WHERE Demo_Account__c = :brightline.Id LIMIT 1
-        ];
+        Pinewick_Demo_Order__c demoOrder = [SELECT Id FROM Pinewick_Demo_Order__c LIMIT 1];
         ReturnsPrototypeController.DemoScenario baseline = loadFixtureScenario();
         System.assertEquals(5, baseline.lines.size(), 'The test fixture must load successfully before adding a line.');
-        System.assertNotEquals(null, demoOrder.Name, 'The fixture order should have its generated name before line setup.');
         insert new Pinewick_Demo_Order_Line__c(
             Demo_Order__c = demoOrder.Id,
             Product_Name__c = 'Unapproved extra line',
@@ -171,6 +234,35 @@ private class ReturnsPrototypeControllerTest {
     }
 
     @IsTest
+    static void rejectsDuplicateApprovedLineSignature() {
+        ReturnsPrototypeController.DemoScenario baseline = loadFixtureScenario();
+        System.assertEquals(5, baseline.lines.size(), 'The initial fixture must be valid before testing duplicate signatures.');
+        Pinewick_Demo_Order_Line__c drillLine = [
+            SELECT Id FROM Pinewick_Demo_Order_Line__c WHERE Product_Name__c = 'Cordless drill' LIMIT 1
+        ];
+        Pinewick_Demo_Order__c demoOrder = [SELECT Id FROM Pinewick_Demo_Order__c LIMIT 1];
+        delete drillLine;
+        insert new Pinewick_Demo_Order_Line__c(
+            Demo_Order__c = demoOrder.Id,
+            Product_Name__c = 'Fittings',
+            Category_Code__c = 'FST',
+            Shipped_Quantity__c = 50,
+            Unit_Of_Measure__c = 'each',
+            Ship_Date__c = Date.newInstance(2026, 12, 11).addDays(-12),
+            Hazmat__c = false
+        );
+        System.assertEquals(5, [SELECT COUNT() FROM Pinewick_Demo_Order_Line__c WHERE Demo_Order__c = :demoOrder.Id]);
+
+        Boolean rejected = false;
+        try {
+            loadFixtureScenario();
+        } catch (AuraHandledException error) {
+            rejected = true;
+        }
+        System.assertEquals(true, rejected, 'A duplicate approved signature cannot stand in for a different expected source line.');
+    }
+
+    @IsTest
     static void rejectsUnexpectedBrightlineOrderName() {
         Pinewick_Demo_Account__c brightline = [
             SELECT Id FROM Pinewick_Demo_Account__c WHERE Name = 'Brightline Mechanical' LIMIT 1
@@ -179,7 +271,6 @@ private class ReturnsPrototypeControllerTest {
             SELECT Id, Name FROM Pinewick_Demo_Order__c WHERE Demo_Account__c = :brightline.Id LIMIT 1
         ];
         ReturnsPrototypeController.testOrderName = demoOrder.Name + '-unexpected';
-        ReturnsPrototypeController.testExpectedLineNamesByProduct = fixtureLineNamesByProduct(demoOrder.Id);
         Boolean rejected = false;
         try {
             ReturnsPrototypeController.loadScenario();
@@ -204,31 +295,79 @@ private class ReturnsPrototypeControllerTest {
         } catch (AuraHandledException error) {
             rejected = true;
         }
-        System.assertEquals(true, rejected, 'The demo loader must reject more than one Brightline order.');
+        System.assertEquals(true, rejected, 'The loader must reject more than one Brightline order.');
     }
 
     @IsTest
-    static void rejectsDuplicateReplacementOfAnApprovedLine() {
-        ReturnsPrototypeController.DemoScenario baseline = loadFixtureScenario();
-        System.assertEquals(5, baseline.lines.size(), 'The test fixture must load successfully before replacing a line.');
-        Pinewick_Demo_Order_Line__c secondFittingsLine = [
-            SELECT Id FROM Pinewick_Demo_Order_Line__c
-            WHERE Product_Name__c = 'Fittings (second source line)' LIMIT 1
-        ];
-        delete secondFittingsLine;
+    static void normalizesSeededAliasWithoutChangingSourceIdentity() {
+        Pinewick_Demo_Order_Line__c secondFittingsLine = getFittingsLine(10);
+        secondFittingsLine.Product_Name__c = 'Fittings (second source line)';
+        update secondFittingsLine;
 
-        Pinewick_Demo_Order__c demoOrder = [
-            SELECT Id, Name FROM Pinewick_Demo_Order__c LIMIT 1
-        ];
-        insert new Pinewick_Demo_Order_Line__c(
+        ReturnsPrototypeController.DemoScenario scenario = loadFixtureScenario();
+        ReturnsPrototypeController.DemoLine returnedSecondLine;
+        Integer fittingLineCount = 0;
+        for (ReturnsPrototypeController.DemoLine line : scenario.lines) {
+            if (line.productName == 'Fittings') {
+                fittingLineCount++;
+            }
+            if (line.id == secondFittingsLine.Id) {
+                returnedSecondLine = line;
+            }
+        }
+        System.assertEquals(2, fittingLineCount);
+        System.assertEquals(secondFittingsLine.Id, returnedSecondLine.id);
+        System.assertEquals(secondFittingsLine.Name, returnedSecondLine.lineName);
+        System.assertEquals('Fittings', returnedSecondLine.productName);
+        System.assertEquals('FST', returnedSecondLine.category);
+        System.assertEquals(10, returnedSecondLine.shippedQuantity);
+        System.assertEquals('each', returnedSecondLine.unitLabel);
+    }
+
+    @IsTest
+    static void acceptsReplacementLineByApprovedAttributes() {
+        Pinewick_Demo_Order_Line__c oldLine = getFittingsLine(10);
+        Id oldLineId = oldLine.Id;
+        delete oldLine;
+        Pinewick_Demo_Order__c demoOrder = [SELECT Id FROM Pinewick_Demo_Order__c LIMIT 1];
+        Pinewick_Demo_Order_Line__c replacementLine = new Pinewick_Demo_Order_Line__c(
             Demo_Order__c = demoOrder.Id,
             Product_Name__c = 'Fittings',
             Category_Code__c = 'FST',
-            Shipped_Quantity__c = 50,
+            Shipped_Quantity__c = 10,
             Unit_Of_Measure__c = 'each',
             Ship_Date__c = Date.newInstance(2026, 12, 11).addDays(-12),
             Hazmat__c = false
         );
+        insert replacementLine;
+
+        ReturnsPrototypeController.DemoScenario scenario = loadFixtureScenario();
+        ReturnsPrototypeController.DemoLine tenFittingsLine;
+        ReturnsPrototypeController.DemoLine fiftyFittingsLine;
+        Integer fittingLineCount = 0;
+        for (ReturnsPrototypeController.DemoLine line : scenario.lines) {
+            if (line.productName == 'Fittings') {
+                fittingLineCount++;
+                if (line.shippedQuantity == 10) {
+                    tenFittingsLine = line;
+                } else if (line.shippedQuantity == 50) {
+                    fiftyFittingsLine = line;
+                }
+            }
+        }
+        System.assertEquals(2, fittingLineCount);
+        System.assertEquals(10, tenFittingsLine.shippedQuantity);
+        System.assertEquals(50, fiftyFittingsLine.shippedQuantity);
+        System.assertEquals(replacementLine.Id, tenFittingsLine.id);
+        System.assertNotEquals(oldLineId, tenFittingsLine.id);
+        System.assertNotEquals(tenFittingsLine.id, fiftyFittingsLine.id);
+    }
+
+    @IsTest
+    static void rejectsAChangedApprovedLineEvenWhenProductIsTheSame() {
+        Pinewick_Demo_Order_Line__c secondFittingsLine = getFittingsLine(10);
+        secondFittingsLine.Shipped_Quantity__c = 11;
+        update secondFittingsLine;
 
         Boolean rejected = false;
         try {
@@ -236,7 +375,7 @@ private class ReturnsPrototypeControllerTest {
         } catch (AuraHandledException error) {
             rejected = true;
         }
-        System.assertEquals(true, rejected, 'The loader must reject a duplicate product line that replaces a different source line.');
+        System.assertEquals(true, rejected, 'The loader must reject a line whose approved source quantity changed.');
     }
 
     @IsTest
@@ -259,43 +398,5 @@ private class ReturnsPrototypeControllerTest {
         System.assertEquals(30, eligible.daysSinceShip);
         System.assertEquals(false, ineligible.eligible);
         System.assertEquals(Label.ReturnPrototype_OutsideWindow.replace('{0}', '30'), ineligible.ineligibleReason);
-    }
-
-    @IsTest
-    static void strictLiveLineIdentityRejectsSwappedNamesAndProducts() {
-        Pinewick_Demo_Account__c brightline = [
-            SELECT Id FROM Pinewick_Demo_Account__c WHERE Name = 'Brightline Mechanical' LIMIT 1
-        ];
-        Pinewick_Demo_Order__c demoOrder = [
-            SELECT Id, Name FROM Pinewick_Demo_Order__c WHERE Demo_Account__c = :brightline.Id LIMIT 1
-        ];
-        Map<String, String> swappedNamesByProduct = fixtureLineNamesByProduct(demoOrder.Id);
-        String fittingsLineName = swappedNamesByProduct.get('Fittings');
-        String chemicalLineName = swappedNamesByProduct.get('Aerosol lubricant');
-        swappedNamesByProduct.put('Fittings', chemicalLineName);
-        swappedNamesByProduct.put('Aerosol lubricant', fittingsLineName);
-
-        ReturnsPrototypeController.testOrderName = demoOrder.Name;
-        ReturnsPrototypeController.testExpectedLineNamesByProduct = swappedNamesByProduct;
-        Boolean rejected = false;
-        try {
-            ReturnsPrototypeController.loadScenario();
-        } catch (AuraHandledException error) {
-            rejected = true;
-        }
-        System.assertEquals(true, rejected, 'The complete loader must reject a swapped source-line name mapping.');
-
-        Map<String, String> approvedNames = ReturnsPrototypeController.APPROVED_LINE_NAMES_BY_PRODUCT;
-        System.assertEquals(true, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0001', 'Fittings', approvedNames, 'Fittings'));
-        System.assertEquals(true, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0002', 'Aerosol lubricant', approvedNames, 'Aerosol lubricant'));
-        System.assertEquals(true, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0003', 'Cordless drill', approvedNames, 'Cordless drill'));
-        System.assertEquals(true, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0004', 'Cut-to-length hose', approvedNames, 'Cut-to-length hose'));
-        System.assertEquals(true, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0005', 'Fittings (second source line)', approvedNames, 'Fittings (second source line)'));
-        System.assertEquals(false, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0001', 'Aerosol lubricant', approvedNames, 'Aerosol lubricant'));
-        System.assertEquals(false, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0002', 'Fittings', approvedNames, 'Fittings'));
-        System.assertEquals(false, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0003', 'Cut-to-length hose', approvedNames, 'Cut-to-length hose'));
-        System.assertEquals(false, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0004', 'Cordless drill', approvedNames, 'Cordless drill'));
-        System.assertEquals(false, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-0005', 'Fittings', approvedNames, 'Fittings'));
-        System.assertEquals(false, ReturnsPrototypeController.lineNameMatches('DEMO-LINE-9999', 'Fittings', approvedNames, 'Fittings'));
     }
 }
