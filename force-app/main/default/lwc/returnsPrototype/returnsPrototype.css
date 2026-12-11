@@ -1,0 +1,240 @@
+:host {
+    display: block;
+    --rp-brand: #146b63;
+    --rp-brand-weak: #e4f2ef;
+    --rp-ink: #17252c;
+    --rp-muted: #53656e;
+    --rp-line: #d7e0e4;
+    --rp-warn: #8b5e00;
+    --rp-warn-weak: #fff4d6;
+    --rp-bad: #9d3434;
+    --rp-bad-weak: #fceaea;
+    color: var(--rp-ink);
+}
+
+.header-row,
+.scenario-header,
+.line-top,
+.line-controls,
+.scenario-footer,
+.compact-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.header-row {
+    margin-bottom: 1rem;
+}
+
+.subtitle,
+.account-meta,
+.line-meta,
+.scenario-footer p,
+.pending-state p,
+.fee-card p {
+    color: var(--rp-muted);
+}
+
+.subtitle,
+.scenario-footer p,
+.fee-card p,
+.pending-state p {
+    margin: 0;
+}
+
+.demo-pill,
+.policy-pill,
+.status,
+.pending-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.demo-pill,
+.policy-pill {
+    background: var(--rp-brand-weak);
+    color: var(--rp-ink);
+}
+
+.scenario {
+    border: 1px solid var(--rp-line);
+    border-radius: 0.9rem;
+    padding: 1.15rem;
+    background: var(--slds-g-color-neutral-base-100, #fff);
+}
+
+.eyebrow {
+    color: var(--rp-muted);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 0.25rem;
+}
+
+.scenario-header h2,
+.fee-scenarios h2,
+.line-product h3 {
+    margin: 0;
+    color: var(--rp-ink);
+}
+
+.account-meta {
+    margin: 0.35rem 0 0;
+}
+
+.line-list {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.line-card {
+    border: 1px solid var(--rp-line);
+    border-radius: 0.7rem;
+    padding: 0.85rem;
+}
+
+.line-product h3 {
+    font-size: 1rem;
+}
+
+.line-meta {
+    margin: 0.25rem 0 0;
+    font-size: 0.84rem;
+}
+
+.status.eligible {
+    background: var(--rp-brand-weak);
+    color: var(--rp-ink);
+}
+
+.status.ineligible {
+    background: var(--rp-bad-weak);
+    color: var(--rp-bad);
+}
+
+.line-controls {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-top: 0.65rem;
+}
+
+.quantity {
+    width: 10rem;
+}
+
+.quantity-cap,
+.data-note {
+    color: var(--rp-muted);
+    font-size: 0.8rem;
+}
+
+.reason {
+    margin: 0.55rem 0 0;
+    color: var(--rp-bad);
+}
+
+.dropoff-note,
+.validation-note {
+    border-left: 3px solid var(--rp-warn);
+    border-radius: 0.35rem;
+    background: var(--rp-warn-weak);
+    color: var(--rp-ink);
+    margin: 0.7rem 0 0;
+    padding: 0.65rem 0.8rem;
+}
+
+.fee-line {
+    border-top: 1px solid var(--rp-line);
+    margin: 0.75rem 0 0;
+    padding-top: 0.6rem;
+}
+
+.scenario-footer {
+    border-top: 1px solid var(--rp-line);
+    margin-top: 1rem;
+    padding-top: 1rem;
+}
+
+.fee-scenarios h2 {
+    font-size: 1rem;
+    margin-bottom: 0.6rem;
+}
+
+.fee-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.fee-card {
+    border: 1px solid var(--rp-line);
+    border-radius: 0.7rem;
+    padding: 0.85rem;
+}
+
+.fee-card.confirmed {
+    border-left: 4px solid var(--rp-brand);
+}
+
+.fee-card.unknown {
+    border-left: 4px solid var(--rp-warn);
+}
+
+.fee-card span {
+    display: block;
+    color: var(--rp-ink);
+    font-size: 0.88rem;
+    margin-top: 0.45rem;
+}
+
+.data-note {
+    margin-top: 0.75rem;
+}
+
+.compact {
+    margin-bottom: 1rem;
+}
+
+.compact-line {
+    align-items: flex-start;
+}
+
+.pending-state {
+    border: 1px solid var(--rp-line);
+    border-radius: 0.7rem;
+    background: var(--rp-brand-weak);
+    margin-top: 1rem;
+    padding: 0.85rem;
+}
+
+.pending-pill {
+    background: var(--rp-warn-weak);
+    color: var(--rp-ink);
+    margin-bottom: 0.5rem;
+}
+
+.pending-state .no-rma {
+    font-size: 0.82rem;
+    margin-top: 0.35rem;
+}
+
+@media (max-width: 40rem) {
+    .header-row,
+    .scenario-header,
+    .line-top,
+    .scenario-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .fee-grid {
+        grid-template-columns: 1fr;
+    }
+}

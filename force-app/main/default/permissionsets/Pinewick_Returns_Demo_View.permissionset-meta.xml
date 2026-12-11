@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Pinewick Returns Demo View</label>
+    <description>Read-only access to the Pinewick returns demo controller and demo records. Does not grant record creation, editing, deletion, View All, or Modify All. Record-level access is still required.</description>
+    <!-- S1-STANDARD-EXCEPTION security.permission-set-first: The existing Seed set serves a separate data-maintenance audience with write grants; this View set provides runtime access without those grants. -->
+    <classAccesses><apexClass>ReturnsPrototypeController</apexClass><enabled>true</enabled></classAccesses>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Account__c.Account_Terms__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Account__c.Buyer_Name__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Account__c.Restocking_Fee_Pct__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Order_Line__c.Product_Name__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Order_Line__c.Category_Code__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Order_Line__c.Shipped_Quantity__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Order_Line__c.Unit_Of_Measure__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Order_Line__c.Ship_Date__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Pinewick_Demo_Order_Line__c.Hazmat__c</field><readable>true</readable></fieldPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords><object>Pinewick_Demo_Account__c</object><viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords><object>Pinewick_Demo_Order__c</object><viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords><object>Pinewick_Demo_Order_Line__c</object><viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>
