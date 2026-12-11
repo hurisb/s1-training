@@ -3,7 +3,7 @@
     <apiVersion>67.0</apiVersion>
     <isExposed>true</isExposed>
     <masterLabel>Returns Prototype</masterLabel>
-    <description>Demo-only return eligibility and request submission using local sample data.</description>
+    <description>Demo-only return eligibility and simulated submission using the Pinewick demo records.</description>
     <targets>
         <target>lightning__AppPage</target>
         <target>lightning__HomePage</target>

@@ -5,23 +5,10 @@ import {
     canSubmitRequest,
     clearInvalidQuantityLine,
     getPreviousStep,
-    isEligibleByShipAge,
     isValidRequestedQuantity,
     setSourceLineQuantity,
     setSourceLineSelection
 } from '../force-app/main/default/lwc/returnsPrototype/returnsPrototypeUtils.js';
-
-test('ship-age eligibility includes day 30 and excludes day 31', () => {
-    assert.equal(isEligibleByShipAge(12, 30), true);
-    assert.equal(isEligibleByShipAge(30, 30), true);
-    assert.equal(isEligibleByShipAge(31, 30), false);
-    assert.equal(isEligibleByShipAge(40, 30), false);
-});
-
-test('ship-age eligibility rejects invalid ages', () => {
-    assert.equal(isEligibleByShipAge(-1, 30), false);
-    assert.equal(isEligibleByShipAge(Number.NaN, 30), false);
-});
 
 test('requested quantity must be a whole number within the exact source-line quantity', () => {
     assert.equal(isValidRequestedQuantity(1, 4), true);

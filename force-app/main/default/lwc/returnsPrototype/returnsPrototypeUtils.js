@@ -1,10 +1,3 @@
-export function isEligibleByShipAge(daysSinceShip, windowDays) {
-    return Number.isFinite(daysSinceShip)
-        && Number.isFinite(windowDays)
-        && daysSinceShip >= 0
-        && daysSinceShip <= windowDays;
-}
-
 export function isValidRequestedQuantity(requestedQuantity, shippedQuantity) {
     return Number.isInteger(requestedQuantity)
         && Number.isInteger(shippedQuantity)

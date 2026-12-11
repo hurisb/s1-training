@@ -1,4 +1,5 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, wire } from 'lwc';
+import loadScenario from '@salesforce/apex/ReturnsPrototypeController.loadScenario';
 import title from '@salesforce/label/c.ReturnPrototype_Title';
 import subtitle from '@salesforce/label/c.ReturnPrototype_Subtitle';
 import demoTag from '@salesforce/label/c.ReturnPrototype_DemoTag';
@@ -11,14 +12,18 @@ import termsLabel from '@salesforce/label/c.ReturnPrototype_TermsLabel';
 import brightlineContract from '@salesforce/label/c.ReturnPrototype_BrightlineContract';
 import eligibleLabel from '@salesforce/label/c.ReturnPrototype_Eligible';
 import notEligibleLabel from '@salesforce/label/c.ReturnPrototype_NotEligible';
-import outsideWindow from '@salesforce/label/c.ReturnPrototype_OutsideWindow';
 import shippedAge from '@salesforce/label/c.ReturnPrototype_ShippedAge';
+import missingShipDate from '@salesforce/label/c.ReturnPrototype_MissingShipDate';
 import maxQuantity from '@salesforce/label/c.ReturnPrototype_MaxQuantity';
 import feePreview from '@salesforce/label/c.ReturnPrototype_FeePreview';
 import feeZero from '@salesforce/label/c.ReturnPrototype_FeeZero';
-import standardAccount from '@salesforce/label/c.ReturnPrototype_StandardAccount';
 import standardFeeUnknown from '@salesforce/label/c.ReturnPrototype_StandardFeeUnknown';
 import standardAccountNote from '@salesforce/label/c.ReturnPrototype_StandardAccountNote';
+import knownRateNote from '@salesforce/label/c.ReturnPrototype_KnownRateNote';
+import feeStateConfirmed from '@salesforce/label/c.ReturnPrototype_FeeStateConfirmed';
+import feeStatus from '@salesforce/label/c.ReturnPrototype_FeeStatus';
+import feeStateUnknown from '@salesforce/label/c.ReturnPrototype_FeeStateUnknown';
+import feeRateNoAmount from '@salesforce/label/c.ReturnPrototype_FeeRateNoAmount';
 import hazmatDropoff from '@salesforce/label/c.ReturnPrototype_HazmatDropoff';
 import noReturnAll from '@salesforce/label/c.ReturnPrototype_NoReturnAll';
 import continueLabel from '@salesforce/label/c.ReturnPrototype_Continue';
@@ -39,8 +44,9 @@ import sampleSourceLine from '@salesforce/label/c.ReturnPrototype_SampleSourceLi
 import selectLineLabel from '@salesforce/label/c.ReturnPrototype_SelectLine';
 import quantityLineLabel from '@salesforce/label/c.ReturnPrototype_QuantityLine';
 import quantityInvalid from '@salesforce/label/c.ReturnPrototype_QuantityInvalid';
+import loading from '@salesforce/label/c.ReturnPrototype_Loading';
+import loadError from '@salesforce/label/c.ReturnPrototype_LoadError';
 import {
-    isEligibleByShipAge,
     isValidRequestedQuantity,
     setSourceLineQuantity,
     setSourceLineSelection,
@@ -50,68 +56,16 @@ import {
     clearInvalidQuantityLine
 } from './returnsPrototypeUtils';
 
-const RETURN_WINDOW_DAYS = 30;
-const SAMPLE_ACCOUNT = Object.freeze({
-    name: 'Brightline Mechanical',
-    buyer: 'Carla Mendes',
-    terms: 'Net 30',
-    restockingFeePercent: 0,
-    restockingFeeState: 'confirmed'
-});
-
-// These are prototype fixtures, not Salesforce records or ERP line numbers.
-const SAMPLE_ORDER_LINES = Object.freeze([
-    Object.freeze({
-        id: 'demo-chm-line',
-        sampleLineNumber: 1,
-        productName: 'Aerosol lubricant',
-        category: 'CHM',
-        shippedQuantity: 4,
-        unitLabel: 'cases',
-        daysSinceShip: 12,
-        requiresDropoff: true
-    }),
-    Object.freeze({
-        id: 'demo-fst-line-1',
-        sampleLineNumber: 2,
-        productName: 'Fittings',
-        category: 'FST',
-        shippedQuantity: 50,
-        unitLabel: 'units',
-        daysSinceShip: 12,
-        requiresDropoff: false
-    }),
-    Object.freeze({
-        id: 'demo-fst-line-2',
-        sampleLineNumber: 3,
-        productName: 'Fittings',
-        category: 'FST',
-        shippedQuantity: 10,
-        unitLabel: 'units',
-        daysSinceShip: 12,
-        requiresDropoff: false
-    }),
-    Object.freeze({
-        id: 'demo-pwr-line',
-        sampleLineNumber: 4,
-        productName: 'Serialized cordless drill',
-        category: 'PWR',
-        shippedQuantity: 1,
-        unitLabel: 'drill',
-        daysSinceShip: 40,
-        requiresDropoff: false
-    })
-]);
-
 const LABELS = {
     title, subtitle, demoTag, checkStep, submitStep, orderHistory, policyWindow,
     buyerLabel, termsLabel, brightlineContract, eligibleLabel, notEligibleLabel,
-    outsideWindow, shippedAge, maxQuantity, feePreview, feeZero, standardAccount,
-    standardFeeUnknown, standardAccountNote, hazmatDropoff, noReturnAll,
-    continueLabel, requestHeading, reasonLabel, reasonPlaceholder, submitButton,
-    pending, pendingDetails, noRma, selectedCountLabel, backLabel,
+    shippedAge, missingShipDate, maxQuantity, feePreview, feeZero,
+    standardFeeUnknown, standardAccountNote, knownRateNote, feeStateConfirmed,
+    feeStateUnknown, feeStatus, feeRateNoAmount, hazmatDropoff,
+    noReturnAll, continueLabel, requestHeading, reasonLabel, reasonPlaceholder,
+    submitButton, pending, pendingDetails, noRma, selectedCountLabel, backLabel,
     selectionRequired, sampleDataNote, accountFeeComparison, orderTypeNote,
-    sampleSourceLine, selectLineLabel, quantityLineLabel
+    sampleSourceLine, selectLineLabel, quantityLineLabel, loading, loadError
 };
 
 function format(label, value) {
@@ -122,22 +76,67 @@ function formatLineLabel(label, productName, sampleLineNumber) {
     return label.replace('{0}', productName).replace('{1}', String(sampleLineNumber));
 }
 
+function getAccountFeeText(account) {
+    if (account.restockingFeeState === 'unknown' || account.restockingFeePercent === null || account.restockingFeePercent === undefined) {
+        return standardFeeUnknown;
+    }
+    if (Number(account.restockingFeePercent) === 0) {
+        return feeZero;
+    }
+    return format(feeRateNoAmount, account.restockingFeePercent);
+}
+
 export default class ReturnsPrototype extends LightningElement {
     currentStep = 'eligibility';
-    account = SAMPLE_ACCOUNT;
+    account;
+    standardAccount;
+    orderName;
+    returnWindowDays;
+    evaluationDateText;
+    lines = [];
     reason = '';
     submitted = false;
     attemptedContinue = false;
+    isLoading = true;
+    loadErrorMessage = '';
     invalidQuantityLineIds = [];
-    lines = SAMPLE_ORDER_LINES.map((line) => ({
-        ...line,
-        eligible: isEligibleByShipAge(line.daysSinceShip, RETURN_WINDOW_DAYS),
-        selected: false,
-        requestedQuantity: 1
-    }));
+
+    @wire(loadScenario)
+    wiredScenario({ data, error }) {
+        if (data) {
+            this.account = data.account;
+            this.standardAccount = data.standardAccount;
+            this.orderName = data.orderName;
+            this.returnWindowDays = data.returnWindowDays;
+            this.evaluationDateText = data.evaluationDateText;
+            this.lines = (data.lines || []).map((line) => ({
+                ...line,
+                selected: false,
+                requestedQuantity: Number(line.shippedQuantity) > 0 ? 1 : 0
+            }));
+            this.loadErrorMessage = '';
+            this.isLoading = false;
+        } else if (error) {
+            this.account = undefined;
+            this.standardAccount = undefined;
+            this.orderName = undefined;
+            this.evaluationDateText = undefined;
+            this.lines = [];
+            this.loadErrorMessage = loadError;
+            this.isLoading = false;
+        }
+    }
 
     get labels() {
         return LABELS;
+    }
+
+    get policyWindowText() {
+        return format(policyWindow, this.returnWindowDays);
+    }
+
+    get sampleDataNoteText() {
+        return format(sampleDataNote, this.evaluationDateText);
     }
 
     get isEligibilityStep() {
@@ -149,15 +148,17 @@ export default class ReturnsPrototype extends LightningElement {
             ...line,
             statusClass: line.eligible ? 'status eligible' : 'status ineligible',
             statusLabel: line.eligible ? eligibleLabel : notEligibleLabel,
-            shippedText: format(shippedAge, line.daysSinceShip),
-            sampleSourceLineText: format(sampleSourceLine, line.sampleLineNumber),
+            shippedText: line.daysSinceShip === null || line.daysSinceShip === undefined
+                ? missingShipDate
+                : format(shippedAge, line.daysSinceShip),
+            sampleSourceLineText: format(sampleSourceLine, line.lineName),
             checkboxLabel: formatLineLabel(selectLineLabel, line.productName, line.sampleLineNumber),
             quantityFieldLabel: formatLineLabel(quantityLineLabel, line.productName, line.sampleLineNumber),
             maxQuantityText: format(maxQuantity, line.shippedQuantity),
-            ineligibleReason: line.eligible ? '' : outsideWindow,
-            feeText: this.account.restockingFeeState === 'confirmed' && this.account.restockingFeePercent === 0
-                ? feeZero
-                : standardFeeUnknown,
+            feeText: getAccountFeeText(this.account),
+            quantityInvalid: line.selected && (this.invalidQuantityLineIds.includes(line.id)
+                || !isValidRequestedQuantity(Number(line.requestedQuantity), Number(line.shippedQuantity))),
+            quantityInvalidText: format(quantityInvalid, Number(line.shippedQuantity) || 0),
             quantityDisabled: !line.selected
         }));
     }
@@ -167,7 +168,7 @@ export default class ReturnsPrototype extends LightningElement {
     }
 
     get hasInvalidSelectedQuantity() {
-        return this.lines.some((line) => line.selected && this.invalidQuantityLineIds.includes(line.id));
+        return this.decoratedLines.some((line) => line.quantityInvalid);
     }
 
     get continueDisabled() {
@@ -188,6 +189,34 @@ export default class ReturnsPrototype extends LightningElement {
 
     get selectedCountText() {
         return format(selectedCountLabel, this.selectedLines.length);
+    }
+
+    get brightlineFeeText() {
+        return getAccountFeeText(this.account);
+    }
+
+    get brightlineFeeStatusText() {
+        return `${brightlineContract}: ${this.account.restockingFeeState === 'unknown' ? feeStateUnknown : feeStateConfirmed}`;
+    }
+
+    get brightlineFeeCardClass() {
+        return this.account.restockingFeeState === 'unknown' ? 'fee-card unknown' : 'fee-card confirmed';
+    }
+
+    get standardFeeText() {
+        return getAccountFeeText(this.standardAccount);
+    }
+
+    get standardFeeStatusText() {
+        return `${feeStatus}: ${this.standardAccount.restockingFeeState === 'unknown' ? feeStateUnknown : feeStateConfirmed}`;
+    }
+
+    get standardFeeCardClass() {
+        return this.standardAccount.restockingFeeState === 'unknown' ? 'fee-card unknown' : 'fee-card confirmed';
+    }
+
+    get standardFeeNoteText() {
+        return this.standardAccount.restockingFeeState === 'unknown' ? standardAccountNote : knownRateNote;
     }
 
     handleLineToggle(event) {
@@ -215,7 +244,7 @@ export default class ReturnsPrototype extends LightningElement {
         if (!line) {
             return;
         }
-        if (!isValidRequestedQuantity(requested, line.shippedQuantity)) {
+        if (!isValidRequestedQuantity(requested, Number(line.shippedQuantity))) {
             input.setCustomValidity(format(quantityInvalid, line.shippedQuantity));
             input.reportValidity();
             this.invalidQuantityLineIds = [...new Set([...this.invalidQuantityLineIds, lineId])];

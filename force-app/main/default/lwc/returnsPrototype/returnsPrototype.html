@@ -1,114 +1,131 @@
 <template>
     <lightning-card title={labels.title} icon-name="utility:undo">
         <div class="slds-p-horizontal_medium slds-p-bottom_medium">
-            <div class="header-row">
-                <p class="subtitle">{labels.subtitle}</p>
-                <span class="demo-pill">{labels.demoTag}</span>
-            </div>
-            <lightning-progress-indicator current-step={currentStep} type="path" variant="base">
-                <lightning-progress-step label={labels.checkStep} value="eligibility"></lightning-progress-step>
-                <lightning-progress-step label={labels.submitStep} value="submission"></lightning-progress-step>
-            </lightning-progress-indicator>
-
-            <template lwc:if={isEligibilityStep}>
-                <section class="scenario slds-m-top_medium" aria-labelledby="scenario-heading">
-                    <div class="scenario-header">
-                        <div>
-                            <p class="eyebrow">{labels.orderHistory}</p>
-                            <h2 id="scenario-heading">{account.name}</h2>
-                            <p class="account-meta">{labels.buyerLabel}: {account.buyer} · {labels.termsLabel}: {account.terms} · {labels.brightlineContract}</p>
-                        </div>
-                        <div><span class="policy-pill">{labels.policyWindow}</span><p class="line-meta">{labels.orderTypeNote}</p></div>
-                    </div>
-
-                    <div class="line-list">
-                        <template for:each={decoratedLines} for:item="line">
-                            <article key={line.id} class="line-card">
-                                <div class="line-top">
-                                    <div class="line-product">
-                                        <h3>{line.productName}</h3>
-                                        <p class="line-meta">{line.category} · {line.shippedText} · {line.shippedQuantity} {line.unitLabel} · {line.sampleSourceLineText}</p>
-                                    </div>
-                                    <span class={line.statusClass}>{line.statusLabel}</span>
-                                </div>
-                                <template lwc:if={line.eligible}>
-                                    <div class="line-controls">
-                                        <lightning-input type="checkbox" label={line.checkboxLabel} checked={line.selected} data-line-id={line.id} onchange={handleLineToggle}></lightning-input>
-                                        <lightning-input class="quantity" type="number" label={line.quantityFieldLabel} value={line.requestedQuantity} min="1" max={line.shippedQuantity} step="1" required={line.selected} data-line-id={line.id} onchange={handleQuantityChange} disabled={line.quantityDisabled}></lightning-input>
-                                        <span class="quantity-cap">{line.maxQuantityText}</span>
-                                    </div>
-                                </template>
-                                <template lwc:else>
-                                    <p class="reason">{line.ineligibleReason}</p>
-                                </template>
-                                <template lwc:if={line.requiresDropoff}>
-                                    <p class="dropoff-note">{labels.hazmatDropoff}</p>
-                                </template>
-                                <template lwc:if={line.selected}>
-                                    <p class="fee-line"><strong>{labels.feePreview}:</strong> {line.feeText}</p>
-                                </template>
-                            </article>
-                        </template>
-                    </div>
-                    <div class="scenario-footer">
-                        <p>{labels.noReturnAll}</p>
-                        <lightning-button variant="brand" label={labels.continueLabel} onclick={goToSubmission} disabled={continueDisabled}></lightning-button>
-                    </div>
+            <template lwc:if={loadErrorMessage}>
+                <section class="scenario slds-m-top_medium" role="alert">
+                    <p>{loadErrorMessage}</p>
                 </section>
-
-                <section class="fee-scenarios slds-m-top_medium" aria-labelledby="fee-scenarios-heading">
-                    <h2 id="fee-scenarios-heading">{labels.accountFeeComparison}</h2>
-                    <div class="fee-grid">
-                        <div class="fee-card confirmed">
-                            <strong>{account.name}</strong>
-                            <p>{labels.brightlineContract}</p>
-                            <span>$0.00</span>
-                        </div>
-                        <div class="fee-card unknown">
-                            <strong>{labels.standardAccount}</strong>
-                            <p>{labels.standardFeeUnknown}</p>
-                            <span>{labels.standardAccountNote}</span>
-                        </div>
-                    </div>
-                </section>
-                <p class="data-note">{labels.sampleDataNote}</p>
             </template>
-
+            <template lwc:elseif={isLoading}>
+                <div class="scenario slds-m-top_medium load-state">
+                    <lightning-spinner alternative-text={labels.loading} size="small"></lightning-spinner>
+                </div>
+            </template>
             <template lwc:else>
-                <section class="scenario slds-m-top_medium" aria-labelledby="request-heading">
-                    <p class="eyebrow">{labels.submitStep}</p>
-                    <h2 id="request-heading">{labels.requestHeading}</h2>
-                    <p class="account-meta">{account.name} · {selectedCountText}</p>
-                    <div class="line-list compact">
-                        <template for:each={selectedLines} for:item="line">
-                            <article key={line.id} class="line-card compact-line">
-                                <div>
-                                    <strong>{line.productName}</strong>
-                                    <p class="line-meta">{line.requestedQuantity} {line.unitLabel} · {line.category} · {line.sampleSourceLineText}</p>
-                                </div>
-                                <strong>{line.feeText}</strong>
-                            </article>
-                        </template>
-                    </div>
-                    <lightning-textarea label={labels.reasonLabel} placeholder={labels.reasonPlaceholder} value={reason} onchange={handleReasonChange} disabled={submitted}></lightning-textarea>
-                    <template lwc:if={isHazmatSelected}>
-                        <p class="dropoff-note">{labels.hazmatDropoff}</p>
-                    </template>
-                    <div class="scenario-footer">
-                        <lightning-button variant="neutral" label={labels.backLabel} onclick={goToEligibility} disabled={submitted}></lightning-button>
-                        <lightning-button variant="brand" label={labels.submitButton} onclick={handleSubmit} disabled={submitDisabled}></lightning-button>
-                    </div>
-                    <template lwc:if={submitted}>
-                        <div class="pending-state" role="status">
-                            <span class="pending-pill">{labels.pending}</span>
-                            <p>{labels.pendingDetails}</p>
-                            <p class="no-rma">{labels.noRma}</p>
+                <div class="header-row">
+                    <p class="subtitle">{labels.subtitle}</p>
+                    <span class="demo-pill">{labels.demoTag}</span>
+                </div>
+                <lightning-progress-indicator current-step={currentStep} type="path" variant="base">
+                    <lightning-progress-step label={labels.checkStep} value="eligibility"></lightning-progress-step>
+                    <lightning-progress-step label={labels.submitStep} value="submission"></lightning-progress-step>
+                </lightning-progress-indicator>
+
+                <template lwc:if={isEligibilityStep}>
+                    <section class="scenario slds-m-top_medium" aria-labelledby="scenario-heading">
+                        <div class="scenario-header">
+                            <div>
+                                <p class="eyebrow">{labels.orderHistory}</p>
+                                <h2 id="scenario-heading">{account.name}</h2>
+                                <p class="account-meta">{labels.buyerLabel}: {account.buyer} · {labels.termsLabel}: {account.terms}</p>
+                                <p class="line-meta">{orderName}</p>
+                            </div>
+                            <div><span class="policy-pill">{policyWindowText}</span><p class="line-meta">{labels.orderTypeNote}</p></div>
                         </div>
-                    </template>
-                    <template lwc:if={selectionRequired}>
-                        <p class="validation-note" role="alert">{labels.selectionRequired}</p>
-                    </template>
-                </section>
+
+                        <div class="line-list">
+                            <template for:each={decoratedLines} for:item="line">
+                                <article key={line.id} class="line-card">
+                                    <div class="line-top">
+                                        <div class="line-product">
+                                            <h3>{line.productName}</h3>
+                                            <p class="line-meta">{line.category} · {line.shippedText} · {line.shippedQuantity} {line.unitLabel} · {line.sampleSourceLineText}</p>
+                                        </div>
+                                        <span class={line.statusClass}>{line.statusLabel}</span>
+                                    </div>
+                                    <template lwc:if={line.eligible}>
+                                        <div class="line-controls">
+                                            <lightning-input type="checkbox" label={line.checkboxLabel} checked={line.selected} data-line-id={line.id} onchange={handleLineToggle}></lightning-input>
+                                            <lightning-input class="quantity" type="number" label={line.quantityFieldLabel} value={line.requestedQuantity} min="1" max={line.shippedQuantity} step="1" required={line.selected} data-line-id={line.id} onchange={handleQuantityChange} disabled={line.quantityDisabled}></lightning-input>
+                                            <span class="quantity-cap">{line.maxQuantityText}</span>
+                                        </div>
+                                        <template lwc:if={line.quantityInvalid}>
+                                            <p class="validation-note" role="alert">{line.quantityInvalidText}</p>
+                                        </template>
+                                    </template>
+                                    <template lwc:else>
+                                        <p class="reason">{line.ineligibleReason}</p>
+                                    </template>
+                                    <template lwc:if={line.requiresDropoff}>
+                                        <p class="dropoff-note">{labels.hazmatDropoff}</p>
+                                    </template>
+                                    <template lwc:if={line.selected}>
+                                        <p class="fee-line"><strong>{labels.feePreview}:</strong> {line.feeText}</p>
+                                    </template>
+                                </article>
+                            </template>
+                        </div>
+                        <div class="scenario-footer">
+                            <p>{labels.noReturnAll}</p>
+                            <lightning-button variant="brand" label={labels.continueLabel} onclick={goToSubmission} disabled={continueDisabled}></lightning-button>
+                        </div>
+                    </section>
+
+                    <section class="fee-scenarios slds-m-top_medium" aria-labelledby="fee-scenarios-heading">
+                        <h2 id="fee-scenarios-heading">{labels.accountFeeComparison}</h2>
+                        <div class="fee-grid">
+                            <div class={brightlineFeeCardClass}>
+                                <strong>{account.name}</strong>
+                                <p>{brightlineFeeStatusText}</p>
+                                <span>{brightlineFeeText}</span>
+                            </div>
+                            <div class={standardFeeCardClass}>
+                                <strong>{standardAccount.name}</strong>
+                                <p>{standardFeeStatusText}</p>
+                                <span>{standardFeeText}</span>
+                                <p>{standardFeeNoteText}</p>
+                            </div>
+                        </div>
+                    </section>
+                    <p class="data-note">{sampleDataNoteText}</p>
+                </template>
+
+                <template lwc:else>
+                    <section class="scenario slds-m-top_medium" aria-labelledby="request-heading">
+                        <p class="eyebrow">{labels.submitStep}</p>
+                        <h2 id="request-heading">{labels.requestHeading}</h2>
+                        <p class="account-meta">{account.name} · {selectedCountText}</p>
+                        <div class="line-list compact">
+                            <template for:each={selectedLines} for:item="line">
+                                <article key={line.id} class="line-card compact-line">
+                                    <div>
+                                        <strong>{line.productName}</strong>
+                                        <p class="line-meta">{line.requestedQuantity} {line.unitLabel} · {line.category} · {line.sampleSourceLineText}</p>
+                                    </div>
+                                    <strong>{line.feeText}</strong>
+                                </article>
+                            </template>
+                        </div>
+                        <lightning-textarea label={labels.reasonLabel} placeholder={labels.reasonPlaceholder} value={reason} onchange={handleReasonChange} disabled={submitted}></lightning-textarea>
+                        <template lwc:if={isHazmatSelected}>
+                            <p class="dropoff-note">{labels.hazmatDropoff}</p>
+                        </template>
+                        <div class="scenario-footer">
+                            <lightning-button variant="neutral" label={labels.backLabel} onclick={goToEligibility} disabled={submitted}></lightning-button>
+                            <lightning-button variant="brand" label={labels.submitButton} onclick={handleSubmit} disabled={submitDisabled}></lightning-button>
+                        </div>
+                        <template lwc:if={submitted}>
+                            <div class="pending-state" role="status">
+                                <span class="pending-pill">{labels.pending}</span>
+                                <p>{labels.pendingDetails}</p>
+                                <p class="no-rma">{labels.noRma}</p>
+                            </div>
+                        </template>
+                        <template lwc:if={selectionRequired}>
+                            <p class="validation-note" role="alert">{labels.selectionRequired}</p>
+                        </template>
+                    </section>
+                </template>
             </template>
         </div>
     </lightning-card>
